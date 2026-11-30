@@ -250,10 +250,43 @@ def _custo(esc, seq):
     return best or 0
 
 
-def corrigir(plan, seq):
-    """Quem manobrou e não estava na escala entra no lugar de quem não manobrou,
-    na posição que deixa a vez real da E12 em ordem (mesma regra validada em 17/10)."""
+# 30/11/2026: quem manobrou sem estar na escala entra na vaga de leitura MENOS CONFIÁVEL (semelhança da escala gráfica;
+# vaga sem leitura = 0) e a troca fica FIXA nas rodadas seguintes (dados/escala_substituicoes.json), enquanto o
+# substituído não manobrar. Antes, a vaga escolhida mudava a cada rodada conforme os outros iam manobrando
+# (30/11: AG passou pelas vagas 2, 11, 12, 3 e 4) e cada mudança refazia a sequência.
+import json as _jsub
+_CONF_EG = {}
+try:
+    _cfp = DIR / 'inputs' / 'escala_grafica_conf.json'
+    if _cfp.exists():
+        _CONF_EG = {dt.date.fromisoformat(k): v for k, v in _jsub.loads(_cfp.read_text(encoding='utf-8')).items()}
+except Exception as _e:
+    print(f'[escala] semelhança por vaga não lida: {_e}')
+_SUBF = DIR / 'dados' / 'escala_substituicoes.json'
+try:
+    _SUBS = {dt.date.fromisoformat(k): {int(i): x for i, x in v.items()}
+             for k, v in (_jsub.loads(_SUBF.read_text(encoding='utf-8')) if _SUBF.exists() else {}).items()}
+except Exception as _e:
+    _SUBS = {}; print(f'[escala] substituições guardadas não lidas: {_e}')
+_DIAS_MAN = set()
+try:
+    if (DIR / 'dados' / 'escala_manual.json').exists():
+        _DIAS_MAN = {dt.date.fromisoformat(k) for k in _jsub.loads((DIR / 'dados' / 'escala_manual.json').read_text(encoding='utf-8'))}
+except Exception:
+    pass
+
+
+def corrigir(plan, seq, d=None):
+    """Quem manobrou e não estava na escala entra no lugar de quem não manobrou: primeiro a troca já feita
+    nas rodadas anteriores; depois, a vaga de leitura menos confiável; no empate, a posição que deixa
+    a vez real da E12 em ordem (regra de 17/10)."""
     W = set(seq)
+    plan = list(plan)
+    for _i, _x in sorted(_SUBS.get(d, {}).items()):     # troca já escolhida: mantém
+        if 0 <= _i < len(plan) and _x in W and _x not in plan and plan[_i] not in W and plan[_i] not in ESP:
+            plan[_i] = _x
+    _cf = _CONF_EG.get(d) if d not in _DIAS_MAN else None
+    _cb = lambda i: 1.0 if (_cf is None or i >= len(_cf)) else (1.0 if _cf[i] >= 0.95 else round(float(_cf[i]), 2))
     # Sigla repetida na escala (erro de leitura da escala gráfica, ex.: 03/11/2026 leu NI duas vezes no lugar do LC):
     # todas as posições da sigla repetida viram candidatas a troca; no fim ela fica uma vez só.
     _cnt = {x: plan.count(x) for x in plan if x is not None and x not in ESP}
@@ -271,7 +304,7 @@ def corrigir(plan, seq):
         _r = [x for x in e if x is not None and x not in ESP]
         if len(_r) != len(set(_r)) and len(set(_r)) < len(set(x for x in plan if x is not None and x not in ESP)) + len(ins):
             continue      # ainda sobrou sigla repetida: troca inválida
-        c = _custo(e, seq)
+        c = (round(sum(_cb(s) for s in slots), 2), _custo(e, seq))
         if melhor is None or c < melhor[0]:
             melhor = (c, e)
     return melhor[1] if melhor else plan
@@ -279,7 +312,17 @@ def corrigir(plan, seq):
 
 escala = {}
 for d, (tipo, plan) in plano.items():
-    escala[d] = (tipo, corrigir(plan, seq_dia[d]) if seq_dia.get(d) else plan)
+    escala[d] = (tipo, corrigir(plan, seq_dia[d], d) if seq_dia.get(d) else plan)
+# guarda as trocas feitas (ontem, hoje, amanhã) para as próximas rodadas
+try:
+    _hj = dt.date.today(); _novo_s = {}
+    for d, (tipo, plan) in plano.items():
+        if _hj - dt.timedelta(days=1) <= d <= _hj + dt.timedelta(days=1) and d in escala:
+            _t = {i: x for i, (x, y) in enumerate(zip(escala[d][1], plan)) if x != y and x}
+            if _t: _novo_s[d.isoformat()] = {str(i): x for i, x in _t.items()}
+    _SUBF.write_text(_jsub.dumps(_novo_s, ensure_ascii=False), encoding='utf-8')
+except Exception as _e:
+    print(f'[escala] substituições não gravadas: {_e}')
 
 # ── CONFERÊNCIA DA ESCALA (05/11/2026): cada dia tem que ter 12 siglas diferentes e incluir todos que manobraram ──
 # Erro aqui não pode passar despercebido: vai para ao_vivo/alertas_escala.json e aparece em vermelho no painel.

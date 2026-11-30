@@ -192,6 +192,7 @@ def quem_trabalha(seq, banco, reais=None):
     return cand[-1]
 
 AMBIGUAS = []   # pilhas com 2+ não riscados sem manobra que desempate (preenchida por escala_do_turno)
+CONF = {}       # 30/11/2026: semelhança da leitura de cada vaga, por dia (vai para inputs/escala_grafica_conf.json)
 
 def escala_do_turno(imgs, d1, banco, reais=None):
     """{D1: [12 siglas], D2: [12 siglas]}. Slot sem leitura num dia usa o do outro dia do turno.
@@ -209,6 +210,8 @@ def escala_do_turno(imgs, d1, banco, reais=None):
                 AMBIGUAS.append({'dia': _dia.isoformat(), 'vaga': _i + 1, 'nomes': _c, 'usado': _c[-1]})
     w1 = [a[0] if a[0] else b[0] for a, b in zip(r1, r2)]
     w2 = [b[0] if b[0] else a[0] for a, b in zip(r1, r2)]
+    CONF[d1] = [round(float(a[1] if a[0] else b[1]), 3) for a, b in zip(r1, r2)]
+    CONF[d2] = [round(float(b[1] if b[0] else a[1]), 3) for a, b in zip(r1, r2)]
     sim = min([x[1] for x in r1 + r2 if x[0]] or [0])
     return {d1: w1, d2: w2}, sim
 
@@ -282,7 +285,7 @@ def atualizar(senha, pasta, max_idade_min=50, hoje=None):
     reais = _reais(pasta)
     saida = pasta / 'inputs' / 'escala_grafica.json'
     res = json.loads(saida.read_text(encoding='utf-8')) if saida.exists() else {}
-    AMBIGUAS.clear()
+    AMBIGUAS.clear(); CONF.clear()
     for (a, m) in imgs:
         for d1 in _dias_d1(a, m):
             try:
@@ -292,6 +295,14 @@ def atualizar(senha, pasta, max_idade_min=50, hoje=None):
             for d, w in E.items():
                 if (d.year, d.month) in imgs: res[d.isoformat()] = w
     _ant = json.loads(saida.read_text(encoding='utf-8')) if saida.exists() else {}
+    try:   # 30/11/2026: semelhança por vaga (o gerar_2026.py põe quem manobrou fora da escala na vaga de leitura menos confiável)
+        _cf = pasta / 'inputs' / 'escala_grafica_conf.json'
+        _cfd = json.loads(_cf.read_text(encoding='utf-8')) if _cf.exists() else {}
+        for _d, _v in CONF.items():
+            if (_d.year, _d.month) in imgs: _cfd[_d.isoformat()] = _v
+        _cf.write_text(json.dumps(_cfd, ensure_ascii=False), encoding='utf-8')
+    except Exception as e:
+        print(f'[Escala gráfica] semelhança por vaga não gravada: {e}')
     saida.write_text(json.dumps(res, ensure_ascii=False, indent=0), encoding='utf-8')
     # 24/11/2026: registro de cada leitura (ontem, hoje, amanhã) e cópia da imagem quando a leitura muda,
     # para poder conferir depois o que o painel leu (caso de 23/11/2026: GA x CF na vaga 1).
