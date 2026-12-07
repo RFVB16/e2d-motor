@@ -2274,6 +2274,26 @@ def gerar_painel(passadas, futuras, historico, ultima_esc, estado_info, deltas_m
                 juntadas.append(({'datetime': _d, 'vessel': _v, 'de': str(_r.From).strip(), 'para': str(_r.To).strip(),
                                   'pratico': '/'.join(x[0] for x in _pp), 'ab': '/'.join(x[1] for x in _pp), 'status': 'CANCELADA', 'cancelada': True,
                                   'calado': '', 'bordo': '', 'proxima': _CANC_DT.get((_d, _v), ''), 'escalacao': ''}, False))
+            # 07/12/2026: a cancelada com prático escalado continua aparecendo em verde depois que sai da pauta ao vivo
+            # do SPPilots (antes sumia, mas o Δt da manobra seguinte do prático continuava contando a partir dela).
+            # Origem/destino de dados/manobras_canceladas.csv.
+            try:
+                _mc = pd.read_csv(_DIR / 'dados' / 'manobras_canceladas.csv', dtype=str).fillna('')
+                _odc = {(pd.Timestamp(a_).floor('min'), str(v_).strip()): (str(f_).strip(), str(t_).strip())
+                        for a_, v_, f_, t_ in zip(_mc['DT'], _mc['Vessel'], _mc['From'], _mc['To'])}
+            except Exception:
+                _odc = {}
+            for (_d, _v), _cl in _cpr.items():
+                _d = pd.Timestamp(_d).floor('min'); _v = str(_v).strip()
+                if (_d, _v) in _vc or not (_t0 <= _d <= _t1):
+                    continue
+                _pp = [x for x in _cl if x[0]]
+                if not _pp:
+                    continue
+                _vc.add((_d, _v)); _de, _pa = _odc.get((_d, _v), ('', ''))
+                juntadas.append(({'datetime': _d, 'vessel': _v, 'de': _de, 'para': _pa,
+                                  'pratico': '/'.join(x[0] for x in _pp), 'ab': '/'.join(x[1] for x in _pp), 'status': 'CANCELADA', 'cancelada': True,
+                                  'calado': '', 'bordo': '', 'proxima': _CANC_DT.get((_d, _v), ''), 'escalacao': ''}, False))
             # 08/11/2026: no mesmo horário, a cancelada fica na posição da pauta ao vivo (dados/ordem_ao_vivo.csv),
             # ex.: MOYRA (DOW) antes do CMA CGM MISSISSIPPI às 14:00; sem registro de ordem, mantém a ordem que veio
             try:
