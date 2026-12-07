@@ -1159,6 +1159,11 @@ def montar_dados(manobras, rt_idx):
         [m for m in manobras if str(m.get('pratico', '')).strip() and str(m['pratico']).strip() not in ESPECIAIS],
         key=lambda x: pd.Timestamp(x['datetime'])
     )
+    # 07/12/2026: "posições após B" conta TODAS as manobras da pauta entre a B e a próxima A,
+    # inclusive as de especiais (tarjas pretas e, no híbrido, não participantes), como no log semanal.
+    todas_all = sorted([m for m in manobras if str(m.get('pratico', '')).strip()],
+                       key=lambda x: pd.Timestamp(x['datetime']))
+    _pos_all = {id(m): i for i, m in enumerate(todas_all)}
     # Agrupa indices por prático
     from collections import defaultdict
     idx_por_prat = defaultdict(list)
@@ -1229,8 +1234,11 @@ def montar_dados(manobras, rt_idx):
         # So conta se a proxima for A (ciclo B->A completo)
         if 'A' not in proxima_ab:
             return None
-        # Conta bigramas (linhas da pauta) entre B (exclusivo) e próximo A (inclusivo)
-        return idx_prox - idx_b
+        # Conta bigramas (linhas da pauta) entre B (exclusivo) e próximo A (inclusivo), com especiais (07/12/2026)
+        _ib, _ip = _pos_all.get(id(todas_ord[idx_b])), _pos_all.get(id(todas_ord[idx_prox]))
+        if _ib is None or _ip is None:
+            return idx_prox - idx_b
+        return _ip - _ib
 
     def buscar_proxima(m):
         """Dada uma manobra B, calcula DELTA de tempo do FIM da manobra B
