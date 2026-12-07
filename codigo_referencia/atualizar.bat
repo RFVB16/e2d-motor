@@ -69,11 +69,17 @@ REM Nao mexe no painel oficial; se falhar, o oficial e publicado normalmente. Re
 del /f /q "%PROJETO%\ep_painel_marco0_publico.html" >nul 2>&1
 python "%PROJETO%\painel_marco0.py" > "%PROJETO%\marco0\ultima_rodada.log" 2>&1
 
+REM 07/12/2026: painel paralelo HIBRIDO (local: ep_painel_hibrido.html; site: hibrido.html).
+REM Nao participantes (hibrido\config.json) seguem a E12 como os tarjas pretas. Nao mexe nos outros paineis. Registro: hibrido\ultima_rodada.log
+del /f /q "%PROJETO%\ep_painel_hibrido_publico.html" >nul 2>&1
+python "%PROJETO%\painel_hibrido.py" > "%PROJETO%\hibrido\ultima_rodada.log" 2>&1
+
 REM 3. Copia para pasta publica
 echo [2/4] Copiando painel para pasta publica...
 REM 05/11/2026: o site recebe a versao sem a margem extra (M); se ela nao existir, usa o painel completo
 if exist "%PROJETO%\ep_painel_publico.html" (copy /Y "%PROJETO%\ep_painel_publico.html" "%PUBLICO%\index.html" >nul) else (copy /Y "%PROJETO%\ep_painel.html" "%PUBLICO%\index.html" >nul)
 if exist "%PROJETO%\ep_painel_marco0_publico.html" copy /Y "%PROJETO%\ep_painel_marco0_publico.html" "%PUBLICO%\marco0.html" >nul
+if exist "%PROJETO%\ep_painel_hibrido_publico.html" copy /Y "%PROJETO%\ep_painel_hibrido_publico.html" "%PUBLICO%\hibrido.html" >nul
 
 REM 4. Commit + push
 cd /d "%PUBLICO%"
@@ -104,6 +110,7 @@ if errorlevel 1 (
 )
 git add index.html >nul
 if exist marco0.html git add marco0.html >nul
+if exist hibrido.html git add hibrido.html >nul
 REM Data/hora pelo PowerShell (o wmic foi removido nas versoes novas do Windows)
 for /f %%a in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd_HH:mm"') do set "_TS=%%a"
 git commit --allow-empty -m "Painel %_TS%" >nul 2>&1
@@ -129,6 +136,7 @@ echo.
 echo  Local:  ep_painel.html
 echo  Online: https://rfvb16.github.io/ep-santos/
 echo  Marco zero: https://rfvb16.github.io/ep-santos/marco0.html
+echo  Hibrido: https://rfvb16.github.io/ep-santos/hibrido.html
 echo          ^(aguarde 30s pra propagar^)
 echo ====================================================
 echo.
