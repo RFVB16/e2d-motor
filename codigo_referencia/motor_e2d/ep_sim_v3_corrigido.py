@@ -144,6 +144,7 @@ def simular_turno(turno, fila_ini, man_df, T_min, T_mud, pares2,
     _draga_reserva = {}   # prático da entrada da draga -> índice da saída que ele vai fazer
     _nao_antes = {}       # prático de manobra cancelada -> só pode pegar manobra a partir deste horário
     _canc_pos = {}        # 25/11/2026: navio de 2 práticos cancelado -> os dois vão à frente NA ORDEM em que estavam
+    _canc_frente = set()  # 09/12/2026: práticos que estão na frente por cancelamento (ainda sem pegar manobra)
 
     fila         = list(fila_ini)
     fila_display = list(fila_ini)
@@ -719,10 +720,14 @@ def simular_turno(turno, fila_ini, man_df, T_min, T_mud, pares2,
             if _cv is not None and prat not in ESPECIAIS:
                 if prat in fila_display:
                     fila_display.remove(prat)
-                _ck_c = (str(man['Data']), str(man['Hora']), str(man['Vessel']).strip())
-                _pc = _canc_pos.get(_ck_c, 0)          # o 2º prático do mesmo navio fica logo depois do 1º
-                fila_display.insert(min(_pc, len(fila_display)), prat)
-                _canc_pos[_ck_c] = _pc + 1
+                # 09/12/2026: vários cancelamentos (do mesmo navio ou não) vão à frente mantendo entre si a ordem em
+                # que estavam: o novo fica logo depois de quem já está na frente por cancelamento
+                # (ex.: 08/12 TOMINI HARMONY 19:00 HL/LG e VELA STAR 19:30 MM -> HL > LG > MM)
+                _pc = 0
+                while _pc < len(fila_display) and fila_display[_pc] in _canc_frente:
+                    _pc += 1
+                fila_display.insert(_pc, prat)
+                _canc_frente.add(prat)
                 _lim = pd.Timestamp(_cv.get('visto_em') or dt) + pd.Timedelta(hours=1)
                 _nao_antes[prat] = max(_nao_antes.get(prat, _lim), _lim)
                 esc_disp = make_esc(dt, m_fr)
@@ -736,6 +741,7 @@ def simular_turno(turno, fila_ini, man_df, T_min, T_mud, pares2,
                 continue
 
             # Processar manobra
+            _canc_frente.discard(prat)   # pegou manobra: deixa de estar na frente por cancelamento
             pm = 0.0; pd_ = 0.0; lar = False
             if prat in ESPECIAIS:
                 atualizar_esp(prat, dt, m_fr, m_to, prat in puxados, dt_fim_man)
