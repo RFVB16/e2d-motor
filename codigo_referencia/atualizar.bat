@@ -64,6 +64,9 @@ if not exist "%PROJETO%\ep_painel.html" (
 REM Modo manual: abre o painel local logo que ele fica pronto (05/11/2026), mesmo que a publicacao falhe depois
 if /i not "%~1"=="auto" start "" "%PROJETO%\ep_painel.html"
 
+REM 09/12/2026: guarda a previsao do painel E2D e a escalacao E12 publicada (estudos\previsao_log), para medir a previsibilidade. Nao mexe no painel.
+python "%PROJETO%\snap_previsao.py" >nul 2>&1
+
 REM 10/11/2026: painel paralelo MARCO ZERO (local: ep_painel_marco0.html; site: marco0.html).
 REM Nao mexe no painel oficial; se falhar, o oficial e publicado normalmente. Registro: marco0\ultima_rodada.log
 del /f /q "%PROJETO%\ep_painel_marco0_publico.html" >nul 2>&1
