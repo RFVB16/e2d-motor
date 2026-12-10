@@ -519,6 +519,72 @@ for dop, ix in p.groupby('dop', sort=False).indices.items():
         if not took:
             j += 1
 pickle.dump(_vez, open(MOTOR / '_e12_vez.pkl', 'wb'))
+# 10/12/2026: cópia da vez da E12 SÓ PARA O PAINEL HÍBRIDO, sem nome repetido na lista de espera.
+# (Na vez acima, quando o SPPilots escala alguém fora da ordem, a seta avança e pode pôr de novo na lista
+# quem já estava nela; aí a previsão repete o prático, ex.: 10/12 GO na SAGA FREYA 12:30 e na MARIA H 13:30.)
+# O painel oficial continua usando 'pred' acima, sem nenhuma mudança. Se algo der errado aqui, o híbrido
+# usa a mesma previsão do oficial.
+def _vez_hibrido():
+    N = 12
+    livre_h = {}; z5c_h = {}; pred_h = [None] * len(p); ptr_h = None; buf_h = []
+    _vez_h = {}   # 10/11/2026: estado da vez da E12 depois de cada navio (seta, pendentes, escala do dia) — número dos especiais na fila exibida
+    for dop, ix in p.groupby('dop', sort=False).indices.items():
+        tipo, P = escala.get(dop, ('D2', [None] * 12))
+        bold = [x for x in seq_dia.get(dop, []) if x in P][:1] if tipo == 'D1' else []
+        if ptr_h is None or bold:
+            ptr_h = P.index(bold[0]) if bold else 0; buf_h = []
+        ix = list(ix); j = 0
+        while j < len(ix):
+            n = 2 if j + 1 < len(ix) and p.Vessel.iat[ix[j + 1]] == p.Vessel.iat[ix[j]] and p.DT.iat[ix[j + 1]] == p.DT.iat[ix[j]] else 1
+            i0 = ix[j]; t_ = p.DT.iat[i0]; zz = z5(p.De.iat[i0], p.Para.iat[i0])
+            conhecido = real.get((t_, p.Vessel.iat[i0]))
+            if conhecido:     # E12 real: segue o SPPILOTS e atualiza a vez
+                for q, nm in zip(range(n), conhecido + conhecido[:1]):
+                    pred_h[ix[j + q]] = nm; livre_h[nm] = FIM[ix[j + q]]
+                    if zz: z5c_h[(dop, nm)] = z5c_h.get((dop, nm), 0) + 1
+                    if nm in P:
+                        k_ = P.index(nm)
+                        if k_ in buf_h: buf_h.remove(k_)
+                        else:
+                            while ptr_h != k_:
+                                if ptr_h not in buf_h: buf_h.append(ptr_h)
+                                ptr_h = (ptr_h + 1) % N
+                            ptr_h = (ptr_h + 1) % N
+                _vez_h[(p.DT.iat[i0], str(p.Vessel.iat[i0]).strip())] = (ptr_h, list(buf_h), list(P))
+                j += n; continue
+            ok = lambda q: P[q] is not None and livre_h.get(P[q], pd.Timestamp.min) <= t_ and not (zz and P[q] not in ESP and z5c_h.get((dop, P[q]), 0) >= 1)
+            took = []; k = 0; cls = None; guard = 0
+            while len(took) < n and guard < 200:
+                guard += 1
+                if k >= len(buf_h):
+                    if len(buf_h) + len(took) >= N:
+                        cand = [x for x in buf_h if cls is None or (P[x] in ESP) == cls] or buf_h
+                        livres = [x for x in cand if ok(x)]
+                        q = livres[0] if livres else min(cand, key=lambda x: (livre_h.get(P[x], pd.Timestamp.min), buf_h.index(x)))
+                        took.append(q); buf_h.remove(q)
+                        if cls is None: cls = P[q] in ESP
+                        continue
+                    if ptr_h not in buf_h: buf_h.append(ptr_h)
+                    ptr_h = (ptr_h + 1) % N
+                q = buf_h[k]
+                if ok(q) and (cls is None or (P[q] in ESP) == cls):
+                    if cls is None: cls = P[q] in ESP
+                    took.append(buf_h.pop(k))
+                else:
+                    k += 1
+            for q in took:
+                nm = P[q]; pred_h[ix[j]] = nm; livre_h[nm] = FIM[ix[j]]
+                if zz: z5c_h[(dop, nm)] = z5c_h.get((dop, nm), 0) + 1
+                j += 1
+            _vez_h[(p.DT.iat[i0], str(p.Vessel.iat[i0]).strip())] = (ptr_h, list(buf_h), list(P))
+            if not took:
+                j += 1
+    return pred_h
+try:
+    pred_hib = _vez_hibrido()
+except Exception as _e:
+    pred_hib = None
+    print(f'[especiais híbrido] não calculado: {_e}')
 n_esp = sum(1 for x in pred if x in ESP)
 print(f'[especiais] {n_esp} manobras de especiais ({sum(1 for i,x in enumerate(pred) if x in ESP and (p.DT.iat[i],p.Vessel.iat[i]) in real)} pelo SPPILOTS)')
 
@@ -579,7 +645,8 @@ pickle.dump(_GIRO_T, open(MOTOR / '_giro_T.pkl', 'wb'))
 PAUTA_M = MOTOR / '_pauta_live.xlsx'
 # as canceladas entram na pauta do motor no seu horário, na posição da ordem da pauta ao vivo (08/11/2026), sem especial
 _pm = pd.DataFrame({'DT': p.DT, 'Vessel': p.Vessel, 'De': p.De, 'Para': p.Para, 'Termino': p.Termino.astype(str),
-                    '_pred': [x or '' for x in pred]})
+                    '_pred': [x or '' for x in pred],
+                    '_pred_h': [x or '' for x in (pred_hib if pred_hib is not None else pred)]})
 if len(_canc):
     _cx = pd.DataFrame({'DT': pd.to_datetime(_canc.DT), 'Vessel': _canc.Vessel.astype(str).str.strip(),
                         'De': _canc.From.astype(str).str.strip(), 'Para': _canc.To.astype(str).str.strip(), 'Termino': '', '_pred': ''})
@@ -600,6 +667,16 @@ ws.write_row(0, 0, ['Seq', 'Navio', 'Pratico'])
 for i in range(len(_pm)):
     ws.write_row(i + 1, 0, [i + 1, _pm.Vessel.iat[i], _pm._pred.iat[i] or ''])
 wb.close()
+# 10/12/2026: previsão só para o híbrido (sem repetidos), mesmo formato
+try:
+    _wbh = xlsxwriter.Workbook(str(MOTOR / '_especiais_live_hib.xlsx')); _wsh = _wbh.add_worksheet()
+    _wsh.write_row(0, 0, ['Seq', 'Navio', 'Pratico'])
+    for i in range(len(_pm)):
+        _ph = _pm._pred_h.iat[i] if isinstance(_pm._pred_h.iat[i], str) else ''
+        _wsh.write_row(i + 1, 0, [i + 1, _pm.Vessel.iat[i], _ph or ''])
+    _wbh.close()
+except Exception as _e:
+    print(f'[especiais híbrido] arquivo não gravado: {_e}')
 
 # ── 5. Motor E2D ────────────────────────────────────────────────────────────────
 # Escalação congelada (regra de 29/10/2026): manobra que já COMEÇOU (linha azul na pauta do SPPilots:
