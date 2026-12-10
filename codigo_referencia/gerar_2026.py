@@ -468,10 +468,21 @@ FIM = [fim_de(i) for i in range(len(p))]
 p['dop'] = [dia_op(t) for t in p.DT]
 N = 12
 livre = {}; z5c = {}; pred = [None] * len(p); ptr = None; buf = []
+# 10/12/2026 (Rodrigo): regra nova da vez da E12, testada no histórico de 2026 (previsão das próximas 36 h: 45,6% -> 78,0%):
+#  1) uma seta por grupo (S1..S6): o D1 retoma de onde o MESMO grupo parou no D2 anterior (12 dias antes);
+#  2) quem é pulado quando o real sai da ordem NÃO fica numa lista de espera (vez adiantada / ausente);
+#  3) quem já tinha passado e volta (9+ posições atrás da seta) não puxa a seta para trás;
+#  4) tarja que faz fora da vez não move a seta; ele é pulado uma vez quando a seta chegar nele.
+_SETA = {}; _gr = None; _TCR = {}
+_G6 = lambda d: ((d - dt.date(2026, 1, 1)).days // 2) % 6
 _vez = {}   # 10/11/2026: estado da vez da E12 depois de cada navio (seta, pendentes, escala do dia) — número dos especiais na fila exibida
 for dop, ix in p.groupby('dop', sort=False).indices.items():
     tipo, P = escala.get(dop, ('D2', [None] * 12))
     bold = [x for x in seq_dia.get(dop, []) if x in P][:1] if tipo == 'D1' else []
+    if tipo == 'D1':
+        if _gr is not None and ptr is not None: _SETA[_gr] = ptr
+        _gr = _G6(dop)
+        if not bold and _gr in _SETA: ptr = _SETA[_gr]; buf = []
     if ptr is None or bold:
         ptr = P.index(bold[0]) if bold else 0; buf = []
     ix = list(ix); j = 0
@@ -486,9 +497,12 @@ for dop, ix in p.groupby('dop', sort=False).indices.items():
                 if nm in P:
                     k_ = P.index(nm)
                     if k_ in buf: buf.remove(k_)
+                    elif (k_ - ptr) % N >= 9: pass
+                    elif nm in ESP and k_ != ptr: _TCR[nm] = _TCR.get(nm, 0) + 1
                     else:
                         while ptr != k_:
-                            buf.append(ptr); ptr = (ptr + 1) % N
+                            if P[ptr] in ESP and _TCR.get(P[ptr], 0) > 0: _TCR[P[ptr]] -= 1
+                            ptr = (ptr + 1) % N
                         ptr = (ptr + 1) % N
             _vez[(p.DT.iat[i0], str(p.Vessel.iat[i0]).strip())] = (ptr, list(buf), list(P))
             j += n; continue
@@ -504,7 +518,10 @@ for dop, ix in p.groupby('dop', sort=False).indices.items():
                     took.append(q); buf.remove(q)
                     if cls is None: cls = P[q] in ESP
                     continue
-                buf.append(ptr); ptr = (ptr + 1) % N
+                if P[ptr] in ESP and _TCR.get(P[ptr], 0) > 0:
+                    _TCR[P[ptr]] -= 1; ptr = (ptr + 1) % N; continue
+                if ptr not in buf: buf.append(ptr)
+                ptr = (ptr + 1) % N
             q = buf[k]
             if ok(q) and (cls is None or (P[q] in ESP) == cls):
                 if cls is None: cls = P[q] in ESP
@@ -527,10 +544,15 @@ pickle.dump(_vez, open(MOTOR / '_e12_vez.pkl', 'wb'))
 def _vez_hibrido():
     N = 12
     livre_h = {}; z5c_h = {}; pred_h = [None] * len(p); ptr_h = None; buf_h = []
+    _SETA_h = {}; _gr_h = None; _TCR_h = {}
     _vez_h = {}   # 10/11/2026: estado da vez da E12 depois de cada navio (seta, pendentes, escala do dia) — número dos especiais na fila exibida
     for dop, ix in p.groupby('dop', sort=False).indices.items():
         tipo, P = escala.get(dop, ('D2', [None] * 12))
         bold = [x for x in seq_dia.get(dop, []) if x in P][:1] if tipo == 'D1' else []
+        if tipo == 'D1':
+            if _gr_h is not None and ptr_h is not None: _SETA_h[_gr_h] = ptr_h
+            _gr_h = _G6(dop)
+            if not bold and _gr_h in _SETA_h: ptr_h = _SETA_h[_gr_h]; buf_h = []
         if ptr_h is None or bold:
             ptr_h = P.index(bold[0]) if bold else 0; buf_h = []
         ix = list(ix); j = 0
@@ -545,9 +567,11 @@ def _vez_hibrido():
                     if nm in P:
                         k_ = P.index(nm)
                         if k_ in buf_h: buf_h.remove(k_)
+                        elif (k_ - ptr_h) % N >= 9: pass
+                        elif nm in ESP and k_ != ptr_h: _TCR_h[nm] = _TCR_h.get(nm, 0) + 1
                         else:
                             while ptr_h != k_:
-                                if ptr_h not in buf_h: buf_h.append(ptr_h)
+                                if P[ptr_h] in ESP and _TCR_h.get(P[ptr_h], 0) > 0: _TCR_h[P[ptr_h]] -= 1
                                 ptr_h = (ptr_h + 1) % N
                             ptr_h = (ptr_h + 1) % N
                 _vez_h[(p.DT.iat[i0], str(p.Vessel.iat[i0]).strip())] = (ptr_h, list(buf_h), list(P))
@@ -564,6 +588,8 @@ def _vez_hibrido():
                         took.append(q); buf_h.remove(q)
                         if cls is None: cls = P[q] in ESP
                         continue
+                    if P[ptr_h] in ESP and _TCR_h.get(P[ptr_h], 0) > 0:
+                        _TCR_h[P[ptr_h]] -= 1; ptr_h = (ptr_h + 1) % N; continue
                     if ptr_h not in buf_h: buf_h.append(ptr_h)
                     ptr_h = (ptr_h + 1) % N
                 q = buf_h[k]
