@@ -611,6 +611,15 @@ try:
 except Exception as _e:
     pred_hib = None
     print(f'[especiais híbrido] não calculado: {_e}')
+# 10/12/2026: manobras do passado SEM prático no SPPilots ficam com a vez calculada antes da regra nova
+# (seta por grupo), para não mexer no histórico já exibido nos painéis.
+_VEZ_PASSADO = {('2026-03-02 14:00', 'UTRECHT'): 'LZ', ('2026-03-07 12:00', 'UTRECHT'): 'SF',
+                ('2026-09-19 22:00', 'EKATERINA'): 'PR'}
+for _i in range(len(p)):
+    _kv = (p.DT.iat[_i].strftime('%Y-%m-%d %H:%M'), str(p.Vessel.iat[_i]).strip())
+    if _kv in _VEZ_PASSADO and (p.DT.iat[_i], p.Vessel.iat[_i]) not in real:
+        pred[_i] = _VEZ_PASSADO[_kv]
+        if pred_hib is not None: pred_hib[_i] = _VEZ_PASSADO[_kv]
 n_esp = sum(1 for x in pred if x in ESP)
 print(f'[especiais] {n_esp} manobras de especiais ({sum(1 for i,x in enumerate(pred) if x in ESP and (p.DT.iat[i],p.Vessel.iat[i]) in real)} pelo SPPILOTS)')
 
