@@ -140,6 +140,9 @@ def simular_turno(turno, fila_ini, man_df, T_min, T_mud, pares2,
             _usado.update((_i, _j))
     except Exception:
         _draga_par = {}
+    # 11/12/2026 (Rodrigo): a draga funciona como manobra normal — cada pernada é uma manobra, escalada pela
+    # fila como qualquer outra. A regra de 27/10/2026 (mesmo prático na ida e na volta) fica desativada.
+    _draga_par = {}
     _draga_ent = set(_draga_par.values())
     _draga_reserva = {}   # prático da entrada da draga -> índice da saída que ele vai fazer
     _nao_antes = {}       # prático de manobra cancelada -> só pode pegar manobra a partir deste horário
