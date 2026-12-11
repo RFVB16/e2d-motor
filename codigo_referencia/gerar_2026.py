@@ -166,7 +166,12 @@ if not h.empty:
         _orf = _orf[_ok]
         if len(_orf):
             print(f'[pauta] {len(_orf)} manobra(s) já passadas (ou atrasadas) ainda fora do histórico: mantidas pela pauta atual')
-    partes = [h[h.DT < corte]] + ([_orf] if len(_orf) else []) + ([rt[rt.DT >= corte]] if not rt.empty else [])
+    # 11/12/2026 (Rodrigo): manobra já executada SEM prático no SPPilots = prático dispensado. Não conta em
+    # nenhuma simulação (E2D, Marco Zero, híbrido) e não anda a vez da E12 (ex.: UTRECHT 02/03 14:00, "MANOBRA SEM PRÁTICO").
+    _semp = h['Pratico'].astype(str).str.strip() == ''
+    if _semp.any():
+        print(f'[pauta] {int((_semp & (h.DT < corte)).sum())} manobra(s) executada(s) sem prático no SPPilots: fora da pauta')
+    partes = [h[(h.DT < corte) & ~_semp]] + ([_orf] if len(_orf) else []) + ([rt[rt.DT >= corte]] if not rt.empty else [])
     p = pd.concat(partes, ignore_index=True)
     p['De'] = p['From']; p['Para'] = p['To']
     p['Termino'] = p['Termino'] if 'Termino' in p else ''
