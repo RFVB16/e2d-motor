@@ -67,6 +67,13 @@ if /i not "%~1"=="auto" start "" "%PROJETO%\ep_painel.html"
 REM 09/12/2026: guarda a previsao do painel E2D e a escalacao E12 publicada (estudos\previsao_log), para medir a previsibilidade. Nao mexe no painel.
 python "%PROJETO%\snap_previsao.py" >nul 2>&1
 
+REM 12/12/2026: publica o painel principal ja aqui, antes do Marco Zero, do hibrido e do relatorio (o site nao espera ~6 min).
+REM Se falhar, nada muda: o envio completo do fim (com os reparos do git) publica tudo de novo.
+if exist "%PROJETO%\ep_painel_publico.html" (copy /Y "%PROJETO%\ep_painel_publico.html" "%PUBLICO%\index.html" >nul) else (copy /Y "%PROJETO%\ep_painel.html" "%PUBLICO%\index.html" >nul)
+pushd "%PUBLICO%"
+git rev-parse --verify -q HEAD >nul 2>&1 && git add index.html >nul 2>&1 && git commit -m "Painel principal" >nul 2>&1 && git push origin main >nul 2>&1
+popd
+
 REM 10/11/2026: painel paralelo MARCO ZERO (local: ep_painel_marco0.html; site: marco0.html).
 REM Nao mexe no painel oficial; se falhar, o oficial e publicado normalmente. Registro: marco0\ultima_rodada.log
 del /f /q "%PROJETO%\ep_painel_marco0_publico.html" >nul 2>&1
@@ -79,7 +86,10 @@ python "%PROJETO%\painel_hibrido.py" > "%PROJETO%\hibrido\ultima_rodada.log" 2>&
 
 REM 12/12/2026: pagina "Pauta por bigrama" da E2D original x E12 real (local: ep_pauta.html), com descanso pelo criterio do relatorio.
 REM So le a planilha da E2D; nao mexe em nenhum painel. Registro: pauta_bigrama.log
-python "%PROJETO%\pauta_bigrama.py" > "%PROJETO%\pauta_bigrama.log" 2>&1
+REM 12/12/2026: o relatorio e gerado no maximo 1 vez por hora (se ep_pauta.html tiver menos de 55 min, pula), para a rodada caber em 10 min.
+set "PAUTA_H=%PROJETO%\ep_pauta.html"
+powershell -NoProfile -Command "if((Test-Path -LiteralPath $env:PAUTA_H) -and (((Get-Date)-(Get-Item -LiteralPath $env:PAUTA_H).LastWriteTime).TotalMinutes -lt 55)){exit 1}else{exit 0}"
+if not errorlevel 1 python "%PROJETO%\pauta_bigrama.py" > "%PROJETO%\pauta_bigrama.log" 2>&1
 
 REM 3. Copia para pasta publica
 echo [2/4] Copiando painel para pasta publica...
