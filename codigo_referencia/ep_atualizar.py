@@ -2788,8 +2788,8 @@ document.addEventListener('click',function(e){{var t=e.target.closest('.relx');i
         import re as _re_pub
         _pub = _re_pub.sub(r'<span class="obsx" tabindex="0" title="[^"]*" onclick="[^"]*">M<span class="obsx-txt">[^<]*</span></span>', '', html)
         _pub = _pub.replace(_TIT_PRT_LOCAL, _TIT_PRT_PUBLICO)
-        # 12/12/2026: link do relatório (pauta por bigrama) só no painel local, até a página ser publicada no site
-        _pub = _re_pub.sub(r'\s*<a id="lnk-rel"[^>]*>[^<]*</a>', '', _pub)
+        # 12/12/2026: no site, o link do relatório aponta para pauta.html (cópia publicada do ep_pauta.html)
+        _pub = _pub.replace('<a id="lnk-rel" href="ep_pauta.html"', '<a id="lnk-rel" href="pauta.html"')
         PAINEL_PUBLICO_PATH.write_text(_pub, encoding='utf-8')
     except Exception as _e:
         print(f'[Painel] versão pública não gerada ({_e}); o site usará o painel completo')

@@ -87,6 +87,8 @@ REM 05/11/2026: o site recebe a versao sem a margem extra (M); se ela nao existi
 if exist "%PROJETO%\ep_painel_publico.html" (copy /Y "%PROJETO%\ep_painel_publico.html" "%PUBLICO%\index.html" >nul) else (copy /Y "%PROJETO%\ep_painel.html" "%PUBLICO%\index.html" >nul)
 if exist "%PROJETO%\ep_painel_marco0_publico.html" copy /Y "%PROJETO%\ep_painel_marco0_publico.html" "%PUBLICO%\marco0.html" >nul
 if exist "%PROJETO%\ep_painel_hibrido_publico.html" copy /Y "%PROJETO%\ep_painel_hibrido_publico.html" "%PUBLICO%\hibrido.html" >nul
+REM 12/12/2026: relatorio "Pauta por bigrama" da E2D original (site: pauta.html; link no painel)
+if exist "%PROJETO%\ep_pauta.html" copy /Y "%PROJETO%\ep_pauta.html" "%PUBLICO%\pauta.html" >nul
 
 REM 4. Commit + push
 cd /d "%PUBLICO%"
@@ -118,6 +120,7 @@ if errorlevel 1 (
 git add index.html >nul
 if exist marco0.html git add marco0.html >nul
 if exist hibrido.html git add hibrido.html >nul
+if exist pauta.html git add pauta.html >nul
 REM Data/hora pelo PowerShell (o wmic foi removido nas versoes novas do Windows)
 for /f %%a in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd_HH:mm"') do set "_TS=%%a"
 git commit --allow-empty -m "Painel %_TS%" >nul 2>&1
