@@ -2648,6 +2648,7 @@ body {{ font-family: "Segoe UI", Arial, sans-serif; font-size: 12px; background:
 
 {alerta_html}
 <div class="stats">
+  <a id="lnk-rel" href="ep_pauta.html" target="_blank" style="font-weight:700;color:#fff;background:#2E86C1;padding:5px 12px;border-radius:4px;text-decoration:none">📋 Acessar relatório</a>
   <span style="margin-left:auto;opacity:.7">Dados atualizados a cada 10 min · próxima verificação em <span id="countdown">5:00</span></span>
 </div>
 
@@ -2787,6 +2788,8 @@ document.addEventListener('click',function(e){{var t=e.target.closest('.relx');i
         import re as _re_pub
         _pub = _re_pub.sub(r'<span class="obsx" tabindex="0" title="[^"]*" onclick="[^"]*">M<span class="obsx-txt">[^<]*</span></span>', '', html)
         _pub = _pub.replace(_TIT_PRT_LOCAL, _TIT_PRT_PUBLICO)
+        # 12/12/2026: link do relatório (pauta por bigrama) só no painel local, até a página ser publicada no site
+        _pub = _re_pub.sub(r'\s*<a id="lnk-rel"[^>]*>[^<]*</a>', '', _pub)
         PAINEL_PUBLICO_PATH.write_text(_pub, encoding='utf-8')
     except Exception as _e:
         print(f'[Painel] versão pública não gerada ({_e}); o site usará o painel completo')
