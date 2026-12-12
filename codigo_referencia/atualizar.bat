@@ -77,6 +77,10 @@ REM Nao participantes (hibrido\config.json) seguem a E12 como os tarjas pretas. 
 del /f /q "%PROJETO%\ep_painel_hibrido_publico.html" >nul 2>&1
 python "%PROJETO%\painel_hibrido.py" > "%PROJETO%\hibrido\ultima_rodada.log" 2>&1
 
+REM 12/12/2026: pagina "Pauta por bigrama" da E2D original x E12 real (local: ep_pauta.html), com descanso pelo criterio do relatorio.
+REM So le a planilha da E2D; nao mexe em nenhum painel. Registro: pauta_bigrama.log
+python "%PROJETO%\pauta_bigrama.py" > "%PROJETO%\pauta_bigrama.log" 2>&1
+
 REM 3. Copia para pasta publica
 echo [2/4] Copiando painel para pasta publica...
 REM 05/11/2026: o site recebe a versao sem a margem extra (M); se ela nao existir, usa o painel completo
