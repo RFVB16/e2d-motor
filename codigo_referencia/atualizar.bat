@@ -90,6 +90,13 @@ REM 12/12/2026: o relatorio e gerado no maximo 1 vez por hora (se ep_pauta.html 
 set "PAUTA_H=%PROJETO%\ep_pauta.html"
 powershell -NoProfile -Command "if((Test-Path -LiteralPath $env:PAUTA_H) -and (((Get-Date)-(Get-Item -LiteralPath $env:PAUTA_H).LastWriteTime).TotalMinutes -lt 55)){exit 1}else{exit 0}"
 if not errorlevel 1 python "%PROJETO%\pauta_bigrama.py" > "%PROJETO%\pauta_bigrama.log" 2>&1
+REM 12/12/2026: relatorio de cada simulacao (Marco Zero e hibrido), tambem 1 vez por hora; cada painel abre o seu.
+set "PAUTA_H=%PROJETO%\ep_pauta_marco0.html"
+powershell -NoProfile -Command "if((Test-Path -LiteralPath $env:PAUTA_H) -and (((Get-Date)-(Get-Item -LiteralPath $env:PAUTA_H).LastWriteTime).TotalMinutes -lt 55)){exit 1}else{exit 0}"
+if not errorlevel 1 python "%PROJETO%\pauta_bigrama.py" "%PROJETO%\marco0\ao_vivo\E2D_2026_marco0.xlsx" "%PROJETO%\ep_pauta_marco0.html" Marco0 > "%PROJETO%\marco0\pauta_bigrama.log" 2>&1
+set "PAUTA_H=%PROJETO%\ep_pauta_hibrido.html"
+powershell -NoProfile -Command "if((Test-Path -LiteralPath $env:PAUTA_H) -and (((Get-Date)-(Get-Item -LiteralPath $env:PAUTA_H).LastWriteTime).TotalMinutes -lt 55)){exit 1}else{exit 0}"
+if not errorlevel 1 python "%PROJETO%\pauta_bigrama.py" "%PROJETO%\hibrido\ao_vivo\E2D_2026_hibrido.xlsx" "%PROJETO%\ep_pauta_hibrido.html" Hibrido > "%PROJETO%\hibrido\pauta_bigrama.log" 2>&1
 
 REM 3. Copia para pasta publica
 echo [2/4] Copiando painel para pasta publica...
@@ -99,6 +106,8 @@ if exist "%PROJETO%\ep_painel_marco0_publico.html" copy /Y "%PROJETO%\ep_painel_
 if exist "%PROJETO%\ep_painel_hibrido_publico.html" copy /Y "%PROJETO%\ep_painel_hibrido_publico.html" "%PUBLICO%\hibrido.html" >nul
 REM 12/12/2026: relatorio "Pauta por bigrama" da E2D original (site: pauta.html; link no painel)
 if exist "%PROJETO%\ep_pauta.html" copy /Y "%PROJETO%\ep_pauta.html" "%PUBLICO%\pauta.html" >nul
+if exist "%PROJETO%\ep_pauta_marco0.html" copy /Y "%PROJETO%\ep_pauta_marco0.html" "%PUBLICO%\pauta_marco0.html" >nul
+if exist "%PROJETO%\ep_pauta_hibrido.html" copy /Y "%PROJETO%\ep_pauta_hibrido.html" "%PUBLICO%\pauta_hibrido.html" >nul
 
 REM 4. Commit + push
 cd /d "%PUBLICO%"
@@ -131,6 +140,8 @@ git add index.html >nul
 if exist marco0.html git add marco0.html >nul
 if exist hibrido.html git add hibrido.html >nul
 if exist pauta.html git add pauta.html >nul
+if exist pauta_marco0.html git add pauta_marco0.html >nul
+if exist pauta_hibrido.html git add pauta_hibrido.html >nul
 REM Data/hora pelo PowerShell (o wmic foi removido nas versoes novas do Windows)
 for /f %%a in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd_HH:mm"') do set "_TS=%%a"
 git commit --allow-empty -m "Painel %_TS%" >nul 2>&1
