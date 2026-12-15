@@ -67,11 +67,14 @@ if /i not "%~1"=="auto" start "" "%PROJETO%\ep_painel.html"
 REM 09/12/2026: guarda a previsao do painel E2D e a escalacao E12 publicada (estudos\previsao_log), para medir a previsibilidade. Nao mexe no painel.
 python "%PROJETO%\snap_previsao.py" >nul 2>&1
 
+REM 15/12/2026: widget de celular "Vez E12" (posicao na vez da E12 e proxima manobra). So le o que o gerar_2026.py gravou; grava ao_vivo\widget_e12.json e copia para o site (widget_e12.json). Nao mexe em nenhum painel. Registro: ao_vivo\widget_e12.log
+python "%PROJETO%\publicar_widget.py" >nul 2>&1
+
 REM 12/12/2026: publica o painel principal ja aqui, antes do Marco Zero, do hibrido e do relatorio (o site nao espera ~6 min).
 REM Se falhar, nada muda: o envio completo do fim (com os reparos do git) publica tudo de novo.
 if exist "%PROJETO%\ep_painel_publico.html" (copy /Y "%PROJETO%\ep_painel_publico.html" "%PUBLICO%\index.html" >nul) else (copy /Y "%PROJETO%\ep_painel.html" "%PUBLICO%\index.html" >nul)
 pushd "%PUBLICO%"
-git rev-parse --verify -q HEAD >nul 2>&1 && git add index.html >nul 2>&1 && git commit -m "Painel principal" >nul 2>&1 && git push origin main >nul 2>&1
+git rev-parse --verify -q HEAD >nul 2>&1 && git add index.html >nul 2>&1 && (if exist widget_e12.json git add widget_e12.json >nul 2>&1) & git rev-parse --verify -q HEAD >nul 2>&1 && git commit -m "Painel principal" >nul 2>&1 && git push origin main >nul 2>&1
 popd
 
 REM 10/11/2026: painel paralelo MARCO ZERO (local: ep_painel_marco0.html; site: marco0.html).
@@ -142,6 +145,7 @@ if exist hibrido.html git add hibrido.html >nul
 if exist pauta.html git add pauta.html >nul
 if exist pauta_marco0.html git add pauta_marco0.html >nul
 if exist pauta_hibrido.html git add pauta_hibrido.html >nul
+if exist widget_e12.json git add widget_e12.json >nul
 REM Data/hora pelo PowerShell (o wmic foi removido nas versoes novas do Windows)
 for /f %%a in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd_HH:mm"') do set "_TS=%%a"
 git commit --allow-empty -m "Painel %_TS%" >nul 2>&1
