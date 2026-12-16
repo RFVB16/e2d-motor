@@ -420,6 +420,8 @@ else:
 _AMB = DIR / 'dados' / 'escala_grafica' / 'ambiguas.json'
 try:
     for _x in (_json.loads(_AMB.read_text(encoding='utf-8')) if _AMB.exists() else []):
+        if dt.date.fromisoformat(_x['dia'][:10]) in _DIAS_MAN:   # 16/12/2026: dia já corrigido à mão em dados/escala_manual.json → sem alerta
+            continue
         _ALERTAS.append(f"escala de {_x['dia'][8:10]}/{_x['dia'][5:7]}, vaga {_x['vaga']}: {' e '.join(_x['nomes'])} sem risco — usando {_x['usado']}; conferir")
 except Exception:
     pass
