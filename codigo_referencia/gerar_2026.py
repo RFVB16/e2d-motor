@@ -206,6 +206,25 @@ for (t, v), ps in sorted(real.items(), key=lambda kv: kv[0][0]):
         if x not in seq_dia[dia_op(t)]:
             seq_dia[dia_op(t)].append(x)
 print(f'[sppilots] prático real conhecido em {len(real)} navios')
+# 17/12/2026 (Rodrigo): troca anotada na OBS do SPPilots ("FO X LG" = o FO manobrou no lugar do LG).
+# Para a vez da E12 conta como se o LG tivesse manobrado; o FO mantém o lugar dele na vez.
+# (caso 17/12: MSC MIGSAN 08:30 "FO X LG" e SEAWAYS MIRAGE 10:30 "FO X AR")
+import re as _re_tr
+troca = {}         # (DT, navio) -> {quem manobrou: no lugar de quem}
+for src in (h, rt):
+    if src.empty:
+        continue
+    _col = next((c for c in ('OBS', 'Obs', 'obs') if c in src.columns), None)
+    if _col is None:
+        continue
+    for k, g in src.groupby(['DT', 'Vessel'], sort=False):
+        _m = {}
+        for _o in g[_col].astype(str):
+            for _a, _b in _re_tr.findall(r'([A-Z]{2})\s*X\s*([A-Z]{2})(?![A-Z])', _o.upper()):
+                _m[J(_a)] = J(_b)
+        if _m:
+            troca[k] = _m
+print(f'[sppilots] {len(troca)} navio(s) com troca anotada na OBS')
 
 # ── 3. Escala por dia (planejada + correção pelo que aconteceu de fato) ─────────
 R = pd.read_excel(ESCALA, sheet_name='RESUMO')
@@ -498,9 +517,12 @@ for dop, ix in p.groupby('dop', sort=False).indices.items():
         i0 = ix[j]; t_ = p.DT.iat[i0]; zz = z5(p.De.iat[i0], p.Para.iat[i0])
         conhecido = real.get((t_, p.Vessel.iat[i0]))
         if conhecido:     # E12 real: segue o SPPILOTS e atualiza a vez
+            _tr = troca.get((t_, p.Vessel.iat[i0]), {})
             for q, nm in zip(range(n), conhecido + conhecido[:1]):
                 pred[ix[j + q]] = nm; livre[nm] = FIM[ix[j + q]]
                 if zz: z5c[(dop, nm)] = z5c.get((dop, nm), 0) + 1
+                # 17/12/2026: troca "X X Y" na OBS: a vez anda como se Y tivesse manobrado
+                if _tr.get(nm) in P and _tr.get(nm) not in conhecido: nm = _tr[nm]
                 if nm in P:
                     k_ = P.index(nm)
                     if k_ in buf: buf.remove(k_)
