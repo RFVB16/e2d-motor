@@ -214,12 +214,13 @@ troca = {}         # (DT, navio) -> {quem manobrou: no lugar de quem}
 for src in (h, rt):
     if src.empty:
         continue
-    _col = next((c for c in ('OBS', 'Obs', 'obs') if c in src.columns), None)
-    if _col is None:
+    # no pauta_rt.csv a observação do SPPilots está no fim de "Celulas" (a coluna OBS lá traz o agente)
+    _cols = [c for c in ('OBS', 'Obs', 'obs', 'Celulas') if c in src.columns]
+    if not _cols:
         continue
     for k, g in src.groupby(['DT', 'Vessel'], sort=False):
         _m = {}
-        for _o in g[_col].astype(str):
+        for _o in g[_cols].astype(str).agg(' ¦ '.join, axis=1):
             for _a, _b in _re_tr.findall(r'([A-Z]{2})\s*X\s*([A-Z]{2})(?![A-Z])', _o.upper()):
                 _m[J(_a)] = J(_b)
         if _m:
