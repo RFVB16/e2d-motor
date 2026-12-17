@@ -220,7 +220,7 @@ for src in (h, rt):
         continue
     for k, g in src.groupby(['DT', 'Vessel'], sort=False):
         _m = {}
-        for _o in g[_cols].astype(str).agg(' ¦ '.join, axis=1):
+        for _o in (' ¦ '.join(x for x in _row if isinstance(x, str)) for _row in g[_cols].itertuples(index=False)):
             for _a, _b in _re_tr.findall(r'([A-Z]{2})\s*X\s*([A-Z]{2})(?![A-Z])', _o.upper()):
                 _m[J(_a)] = J(_b)
         if _m:
