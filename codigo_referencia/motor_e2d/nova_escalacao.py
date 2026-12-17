@@ -12,7 +12,31 @@ Para cada posição na ultima_esc (em ordem):
 TROCA DIRETA (testada de 23 a 29/10/2026, NÃO está em uso): cada sainte é substituído, na MESMA posição
 da fila, pelo entrante do seu slot, seguindo a cadeia de slots; remanescentes não mudam de posição.
 Disponível com REORD=direto, só para comparação.
+
+AJUSTES DE 17/12/2026 (aprovados pela comissão; chaves em motor_e2d/regras_reordenacao.json):
+  "sainte_devendo_B": "fim"  -> se quem sai às 07:30 ainda deve a B (status HH:MM depois das 07:30), o entrante do
+                                slot dele NÃO herda essa posição: vai para o fim da fila, na ordem em que os saintes
+                                estavam. "herda" = regra anterior. (O híbrido roda com "herda": gerar_hibrido.py.)
+  "entrante_em_lugar_de_tarja": "lugar_fisico" -> se quem sai é tarja preta (ou, no híbrido, não participante) e o
+                                slot dele vai para um entrante novo, o entrante fica no lugar que a tarja ocupava na
+                                fila. "fim" = regra anterior (entrante ia sempre para o fim).
+  Sem o arquivo valem as regras anteriores ("herda" e "fim"). As variáveis de ambiente REORD_PEND e REORD_NP,
+  se existirem, têm prioridade (testes e híbrido).
 """
+import os as _os, json as _json
+
+
+def _regra(chave, env, padrao):
+    v = _os.environ.get(env)
+    if v:
+        return v
+    try:
+        f = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'regras_reordenacao.json')
+        with open(f, encoding='utf-8') as fh:
+            return _json.load(fh).get(chave, padrao)
+    except Exception:
+        return padrao
+
 
 def status_valido(st):
     if not st or st in ('ok','P','E'): return st
@@ -87,9 +111,18 @@ def nova_escalacao(ultima_esc_str, saindo, entrando):
 
     final    = []
     inseridos = set()
+    _fim_pend = _regra('sainte_devendo_B', 'REORD_PEND', 'herda') == 'fim'
+    _lugar_fis = _regra('entrante_em_lugar_de_tarja', 'REORD_NP', 'fim') == 'lugar_fisico'
+    _adiados = []   # entrantes no slot de sainte devendo B (regra "fim")
 
     for p, st in esc:
         if p in ESPECIAIS:
+            # 17/12/2026: tarja (ou não participante) que sai e cujo slot vai para um entrante novo:
+            # o entrante fica no lugar que ela ocupava na fila
+            if _lugar_fis and p in saindo_set and p not in entrando_set:
+                _s = q_entra.get(p)
+                if _s and _s in novos and _s not in inseridos:
+                    final.append((_s, 'ok')); inseridos.add(_s)
             continue  # especiais gerenciados via next_slot
 
         if p in permanece:
@@ -109,9 +142,14 @@ def nova_escalacao(ultima_esc_str, saindo, entrando):
             # Leaver: quem entra no seu slot?
             substituto = q_entra.get(p)
             if substituto and substituto in novos and substituto not in inseridos:
-                # Novo toma a posição do leaver
-                final.append((substituto, 'ok'))
-                inseridos.add(substituto)
+                if _fim_pend and status_valido(st) != 'ok':
+                    # 17/12/2026: sainte devendo B: o entrante não fica com essa posição; vai para o fim
+                    _adiados.append(substituto)
+                    inseridos.add(substituto)
+                else:
+                    # Novo toma a posição do leaver
+                    final.append((substituto, 'ok'))
+                    inseridos.add(substituto)
             # Se substituto é perm ou especial: skip (perm já aparecerá na própria pos)
 
         else:
@@ -120,6 +158,7 @@ def nova_escalacao(ultima_esc_str, saindo, entrando):
                 final.append((p, status_valido(st)))
                 inseridos.add(p)
 
+    final.extend((e, 'ok') for e in _adiados)
     # Novos restantes que não encontraram posição → append
     for e in entrando:
         if e in novos and e not in inseridos:
