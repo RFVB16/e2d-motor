@@ -631,6 +631,31 @@ def conferir_fila(manobras):
 # ── Relatório por prático: E12 real × E2D no turno (descanso útil, mesmo critério nas duas) ──
 _REL = {'d': {}, 'i': {}, 'dia': {}}
 
+def _trocas_obs():
+    """17/12/2026: trocas anotadas na OBS do SPPilots ("FO X LG" = FO fez no lugar do LG).
+    Retorna {(AAAA-MM-DD HH:MM, NAVIO, quem fez): quem estava na vez}. Fontes: dados\\obs_sppilots_2026.csv,
+    coluna Obs do histórico e a observação no fim de "Celulas" da pauta_rt (lá a coluna OBS traz o agente)."""
+    import re as _re
+    tro = {}
+    for f, cols in ((_DIR / 'dados' / 'obs_sppilots_2026.csv', ('OBS',)), (HIST_PATH, ('Obs',)), (PAUTA_RT, ('Celulas', 'OBS'))):
+        try:
+            d = pd.read_csv(f, dtype=str, encoding='utf-8-sig')
+        except Exception:
+            continue
+        cs = [c for c in cols if c in d.columns]
+        if 'datetime' not in d.columns or not cs:
+            continue
+        dts = pd.to_datetime(d['datetime'], errors='coerce')
+        txt = d[cs].fillna('').agg(' '.join, axis=1)
+        for t_, nv, ob in zip(dts, d['Vessel'], txt):
+            if pd.isna(t_) or not ob:
+                continue
+            for mt in _re.finditer(r'\b[A-Z]{2}(?:\s*X\s*[A-Z]{2})+\b', ob.upper()):
+                bs = _re.findall(r'[A-Z]{2}', mt.group(0))
+                tro[(t_.strftime('%Y-%m-%d %H:%M'), str(nv).strip().upper(), bs[0])] = bs[1]
+    return tro
+
+
 def montar_relatorio(manobras):
     """Para cada prático regular em serviço perto de hoje: manobras e descanso útil no turno, E12 real × E2D.
     Descanso útil = do fim da manobra (início + T + lancha até a Atalaia) até 1 h antes do início da seguinte.
@@ -656,6 +681,19 @@ def montar_relatorio(manobras):
     r12 = pd.concat([h, rt]); r12 = r12[r12['Pratico'].notna() & (r12['Status'].fillna('') != 'ESPECIAL')]
     r12 = r12.assign(P=r12['Pratico'].astype(str).str.split('/')).explode('P'); r12['P'] = r12['P'].str.strip()
     r12 = r12[r12['P'] != '']
+    # 17/12/2026 (Rodrigo): troca anotada na OBS do SPPilots ("FO X LG" = FO fez no lugar do LG) é desconsiderada
+    # na E12 real: a manobra conta para quem estava na vez (LG). Não troca se o LG já está no mesmo navio.
+    try:
+        _tro = _trocas_obs()
+        if _tro and len(r12):
+            _big = set(r12['P'])
+            _k = list(zip(r12['dt'].dt.strftime('%Y-%m-%d %H:%M'), r12['Vessel'].astype(str).str.strip().str.upper(), r12['P']))
+            _nav = {}
+            for _a, _b, _c in _k:
+                _nav.setdefault((_a, _b), set()).add(_c)
+            r12['P'] = [(_tro[k] if (k in _tro and _tro[k] in _big and _tro[k] not in _nav[k[:2]]) else k[2]) for k in _k]
+    except Exception as _e:
+        print(f'[Relatório] trocas da OBS não aplicadas: {_e}')
     reg = r12[~r12['P'].isin(ESPECIAIS)]
     corte = reg['dt'].max() if len(reg) else pd.Timestamp(datetime.now())   # até onde a E12 já tem nome
     e2 = [(pd.Timestamp(m['datetime']), x.strip(), m) for m in manobras for x in str(m.get('pratico', '')).split('/') if x.strip()]

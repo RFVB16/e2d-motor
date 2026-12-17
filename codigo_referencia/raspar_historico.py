@@ -113,6 +113,22 @@ def raspar_bloco(sessao, dt_ini, dt_fim, ano=2026):
         print(f'  [AVISO] {dti}>{dtf}: tabela nao encontrada')
         return []
 
+    # 17/12/2026: desde ~maio/2026 a tela tem uma coluna a mais (entre PRA e CAL) e a leitura por posição fixa
+    # gravava o calado no Bordo, o bordo no Agente e o agente na Obs. Agora as colunas são achadas pelo nome do
+    # cabeçalho; sem cabeçalho legível, pelo nº de células (18 = layout novo, 17 = antigo).
+    _cab = None
+    for _tr in tabela.find_all('tr'):
+        if '#cccccc' in (_tr.get('style', '') or '') and 'NOME DO NAVIO' in _tr.get_text():
+            _cab = []
+            for _c in _tr.find_all(['td', 'th']):
+                _cab.extend([re.sub(r'\s+', ' ', _c.get_text(' ', strip=True)).strip().upper().rstrip('.')] * int(_c.get('colspan', 1) or 1))
+            break
+    def _col(nomes, padrao_novo, padrao_antigo, n_cel):
+        for nm in nomes:
+            if _cab and len(_cab) == n_cel and nm in _cab:   # cabeçalho só vale se alinhar com as células
+                return _cab.index(nm)
+        return padrao_novo if n_cel >= 18 else padrao_antigo
+
     registros = []
     for tr in tabela.find_all('tr'):
         tds = tr.find_all('td')
@@ -142,17 +158,23 @@ def raspar_bloco(sessao, dt_ini, dt_fim, ano=2026):
         except Exception:
             continue
 
-        pra_raw  = tds[11].get_text(strip=True) if len(tds) > 11 else ''
+        _n = len(tds)
+        _ip, _ic, _ib, _ia, _io = (_col(('PRA', 'PRATICO', 'PRÁTICO', 'PRATICOS', 'PRÁTICOS'), 11, 11, _n),
+                                   _col(('CAL', 'CALADO'), 13, 12, _n), _col(('BRD', 'BORDO'), 14, 13, _n),
+                                   _col(('AGENTE',), 16, 15, _n), _col(('OBS', 'OBSERVAÇÃO', 'OBSERVACAO'), 17, 16, _n))
+        pra_raw  = tds[_ip].get_text(strip=True) if _n > _ip else ''
         praticos = pra_raw.split()
-        calado   = tds[12].get_text(strip=True) if len(tds) > 12 else ''
-        bordo    = tds[13].get_text(strip=True) if len(tds) > 13 else ''
-        agente   = tds[15].get_text(strip=True) if len(tds) > 15 else ''
-        obs      = tds[16].get_text(separator=' ', strip=True) if len(tds) > 16 else ''
+        calado   = tds[_ic].get_text(strip=True) if _n > _ic else ''
+        bordo    = tds[_ib].get_text(strip=True) if _n > _ib else ''
+        agente   = tds[_ia].get_text(strip=True) if _n > _ia else ''
+        obs      = tds[_io].get_text(separator=' ', strip=True) if _n > _io else ''
 
         # Detecta 2 práticos: 2 bigramas (2 letras maiúsculas) em tds[11] OU "2PLT" no OBS
         # Fix do bug: antes procurava "2 PRAT" em vessel_td (nunca casava)
+        # 17/12/2026: no histórico (já executado) os práticos estão na coluna PRA; o "2PLT" da OBS só vale
+        # se ainda não houver prático (com a OBS lida no lugar certo, "2PLT?" com 1 prático duplicaria a manobra)
         bigramas  = [p for p in praticos if re.fullmatch(r'[A-Z]{2}', p)]
-        dois_prat = len(bigramas) >= 2 or bool(re.search(r'2\s*PLT', obs, re.I))
+        dois_prat = len(bigramas) >= 2 or (not praticos and bool(re.search(r'2\s*PLT', obs, re.I)))
 
         status = STATUS_MAP.get(cor, 'AGENDADO')
 
