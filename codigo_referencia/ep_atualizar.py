@@ -185,6 +185,14 @@ def coletar_sppilots(senha):
     except Exception as e:
         print(f'  [ERRO histórico] {e}')
 
+    # 17/12/2026: coluna OBS do histórico (trocas "FO X LG"), lida pelo nome do cabeçalho; grava só
+    # dados\obs_sppilots_2026.csv, usado pelo relatório por bigrama (troca desconsiderada na E12 real)
+    try:
+        import raspar_obs_2026
+        raspar_obs_2026.atualizar(senha)
+    except Exception as e:
+        print(f'  [ERRO OBS] {e}')
+
     # Escala gráfica do SPPilots: quem está realmente de serviço em cada dia (D1/D2)
     try:
         import escala_grafica
