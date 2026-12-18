@@ -5,9 +5,9 @@ Documento técnico para reimplementação em produção
 
 | Item | Valor |
 |---|---|
-| Versão do documento | 1.1 (28/10/2026): regra da draga, giro sem atracar, escala gráfica |
+| Versão do documento | 1.2 (18/12/2026): ajustes da reordenação das 07:30, draga como manobra normal, manobra sem prático, vez da E12 por grupo, trocas na OBS, escala (5.13, 5.17, 5.21 a 5.25). Antes: 1.1 (28/10/2026): regra da draga, giro sem atracar, escala gráfica |
 | Referência oficial | O código-fonte. Este documento descreve o código; onde houver divergência, vale o código. |
-| Código de referência | `motor_e2d/motor_e2d.py`, `motor_e2d/ep_sim_v3_corrigido.py`, `motor_e2d/nova_escalacao.py`, `motor_e2d/ep_algoritmo.py`, `motor_e2d/carregar_pauta.py`, `motor_e2d/grupo_a_data.py`, `gerar_2026.py`, `escala_grafica.py` (provisório) |
+| Código de referência | `motor_e2d/motor_e2d.py`, `motor_e2d/ep_sim_v3_corrigido.py`, `motor_e2d/nova_escalacao.py` (com `motor_e2d/regras_reordenacao.json`), `motor_e2d/ep_algoritmo.py`, `motor_e2d/carregar_pauta.py`, `motor_e2d/grupo_a_data.py`, `gerar_2026.py`, `escala_grafica.py` (provisório) |
 | Convenção | Tudo o que está aqui foi lido no código. Trechos marcados **[Inferência]** são interpretação minha, não regra escrita. Trechos marcados **[Ponto de atenção]** são comportamentos não óbvios, frágeis ou aparentemente inconsistentes, listados também na seção 9. |
 
 ---
@@ -449,6 +449,8 @@ Só as linhas com `pred` especial viram forçamento no motor. **As escolhas de r
 
 #### 5.3.3 Simulação da vez da E12 (só para manobras sem prático real)
 
+> **Atualizado em 10/12/2026:** a seta passou a ser por grupo e mudou o tratamento de quem é pulado e das tarjas fora da vez (5.23). O pseudocódigo abaixo é a estrutura geral; onde houver diferença, vale 5.23 e o código (`gerar_2026.py`, bloco da vez da E12). Desde 17/12/2026 a vez também segue as trocas anotadas na OBS (5.24).
+
 Por dia operacional, em ordem cronológica:
 
 ```
@@ -539,8 +541,9 @@ Resumo prático:
 - Sainte cujo slot passa a um **novo**: o novo entra **na posição do sainte**.
 - Sainte cujo slot passa a um **remanescente que mudou de slot**: a posição do sainte **some** e os de trás sobem uma posição. O novo que ficou com o slot antigo desse remanescente entra **logo antes dele** (o remanescente "puxa" o entrante para junto de si).
 - **Slot do sainte passou a um especial:** a posição do sainte é **descartada** e os de trás sobem.
-- **Entrante sem posição herdada** (ex.: em slot que era de especial): vai para o **fim**.
-- **Sainte com B pendente** cujo slot passa a um novo: o novo herda a posição dele, mesmo que na frente; o sainte, quando voltar, entra como entrante pendente (5.4, Camada 2).
+- **Entrante no slot de um especial (tarja preta) que sai:** desde 17/12/2026 fica **no lugar que a tarja ocupava na fila** ("lugar físico"; 5.21). Antes ia para o fim. Outro entrante sem posição herdada continua indo para o **fim**.
+- **Sainte com B pendente** cujo slot passa a um novo: desde 17/12/2026 o novo **não herda** essa posição e vai para o **fim** da fila (5.21). Antes herdava a posição, mesmo que na frente. O sainte, quando voltar, entra como entrante pendente (5.4, Camada 2).
+- O pseudocódigo acima é a regra base; os dois ajustes de 17/12/2026 estão em 5.21.
 - Os estados `(…)` são descartados pelo motor; só a **ordem** importa. O resultado nunca contém especiais.
 - Exemplos (calculados com o código em 29/10/2026):
   - `ultima_esc = "B(09:30) > C > JA(3) > A > D"`, saindo `[A,B,JA,C,D]`, entrando `[E,F,SI,G,H]` → `F > G > E > H`.
@@ -613,7 +616,9 @@ Manobras anteriores ao primeiro `dt_ini` ou fora de qualquer turno **não são p
 
 Consequência: o **Seq da saída é a ordem de processamento**, que pode diferir do índice da linha na pauta (ex.: 27/01/2026 07:30 AGILITY DIVA, linhas 912 e 915 na pauta, sai com Seq 912 e 913). **[Ponto de atenção]**
 
-### 5.13 Draga: manobras em sequência ficam com o mesmo prático (27/10/2026)
+### 5.13 Draga: manobras em sequência ficam com o mesmo prático (27/10/2026) — DESATIVADA em 11/12/2026
+
+> **Desativada (decisão da Praticagem, 11/12/2026):** a draga funciona como manobra normal; cada pernada é uma manobra, escalada pela fila como qualquer outra. No código, `_draga_par` fica sempre vazio (`ep_sim_v3_corrigido.simular_turno`). O texto abaixo fica só como registro.
 
 > **Provisório:** regra ainda em definição pela Praticagem (28/10/2026). Implementada como descrita abaixo até a decisão final.
 
@@ -658,6 +663,8 @@ Hoje o único lugar onde se vê quem realmente trabalha em cada dia (com as troc
 
 **Em produção isso não deve existir:** a escala e as trocas estão no banco do SPPILOTS, de onde a imagem é gerada. Basta ler de lá e montar os turnos (5.10) no mesmo formato.
 
+Complementos de 24/11 a 18/12/2026 (substituições fixas, pilhas ambíguas, recálculo quando a escala muda, correção manual): ver 5.25.
+
 ### 5.16 Escalação congelada e manobras já iniciadas fora do histórico (28/10/2026)
 
 **Escalação congelada.** Regra da Praticagem (29/10/2026): **manobra que já começou ou já terminou não muda mais, porque é passado.** O protótipo recalcula tudo a cada rodada; sem o congelamento, uma mudança na pauta (atraso, cancelamento, navio novo) trocava o nome de quem já tinha feito a manobra.
@@ -690,6 +697,8 @@ Implementação no protótipo:
 - **Posição da cancelada (08/11/2026):** a cancelada entra na pauta do motor no seu horário, na posição que ela ocupa na ordem da pauta ao vivo (`dados/ordem_ao_vivo.csv`), e não no fim do grupo do mesmo horário. O prático dela foi escalado com a pauta daquela hora e fica fixo.
 - Sem o arquivo, ou sem `CANCEL`, o motor se comporta exatamente como antes (o conjunto de teste continua 100%). A regra é testada por `testes/testar_cancelamento.py` (uma A e uma B canceladas).
 - Efeito esperado: depois da cancelada, todo mundo "anda uma casa" (a manobra seguinte que seria de outro passa para o prático da cancelada, e assim por diante). A previsão dos especiais para as manobras ainda não escaladas no SPPILOTS (contador da E12) também anda uma casa, como aconteceria na E12; quando o SPPILOTS escala a manobra, vale o nome real. Caso real: BOW ARCHITECT, 29/10/2026 13:30 (LC), cancelado às 12:46: o LC passa para o XING YANG HAI das 14:00 e a previsão do JA passa para o ARIES STAR das 14:00.
+- **Navio de 2 práticos cancelado (25/11/2026):** a linha cancelada vem com uma só linha; os dois práticos escalados nela são cancelados e vão à frente **na ordem em que estavam**.
+- **Vários cancelamentos (09/12/2026):** do mesmo navio ou não, vão à frente mantendo entre si a ordem em que estavam; o novo fica logo depois de quem já está na frente por cancelamento e ainda não pegou manobra (ex.: 08/12 TOMINI HARMONY 19:00 HL/LG e VELA STAR 19:30 MM → HL > LG > MM).
 - Em produção, quem registra é o sistema, no momento do cancelamento (banco de dados).
 
 ---
@@ -822,6 +831,55 @@ Exemplos: TC 1.2 → BTP-2 → vizinho TC 2 → BTP-2 (TC 2 fica a 0,1 milha do 
 - **T automático:** a cada rodada o sistema lê início e término reais do SPPilots (`tempos_passageiros.py`). Com **3 ou mais** manobras do navio no mesmo berço e tipo (E/S), usa a mediana das 10 mais recentes, arredondada para cima em múltiplos de 5, **se ficar 10 min ou mais longe do padrão**. Nenhuma manobra é descartada; um caso isolado não move a mediana. Mudanças registradas em `dados\T_passageiros_mudancas.csv` (não aparecem no painel).
 - **Navio de carga não entra** (vários práticos fazem o mesmo navio de jeitos diferentes). SAIPEM avaliada e mantida com o T do berço.
 - Exemplo: BUENAVISTA, entradas no 25 de 120, 115 e 100 min → entrada 115.
+
+### 5.21 Ajustes da reordenação das 07:30 (aprovados pela comissão em 17/12/2026)
+
+Dois ajustes sobre a regra de 5.6, ligados por chaves em `motor_e2d/regras_reordenacao.json` (lido por `nova_escalacao._regra`). Sem o arquivo valem as regras anteriores. As variáveis de ambiente `REORD_PEND` e `REORD_NP`, se existirem, têm prioridade (usadas em testes e no Híbrido).
+
+| Chave | Valor em vigor | Regra | Valor anterior |
+|---|---|---|---|
+| `sainte_devendo_B` | `fim` | Se quem sai às 07:30 ainda deve a B (status `HH:MM` depois das 07:30), o entrante do slot dele **não herda** essa posição: vai para o **fim** da fila, na ordem em que os saintes estavam, antes dos demais entrantes sem posição. | `herda` |
+| `entrante_em_lugar_de_tarja` | `lugar_fisico` | Se quem sai é uma tarja preta (no Híbrido, também um não participante) e o slot dele vai para um entrante novo, o entrante fica **no lugar que a tarja ocupava na fila** naquele momento. | `fim` |
+
+- Por que: com a regra anterior, quem entrava num dia isolado tinha um efeito estrutural na carga (quem herdava a frente de um sainte devendo B pegava manobra logo; quem entrava no slot de uma tarja ia sempre para o fim). Em 2026 até 16/12, a cada 70 dias de serviço: efeito dos dias isolados +5,6 → +0,7 manobra; desvio estrutural 2,2 → 1,4. Em 2025: +5,9 → +0,6.
+- No Híbrido vale só o segundo ajuste (`REORD_PEND=herda`, definido em `gerar_hibrido.py`); lá o primeiro piorava o efeito.
+- O resultado esperado do conjunto de teste foi regerado com estes ajustes em 18/12/2026.
+
+### 5.22 Manobra executada sem prático no SPPILOTS (11/12/2026)
+
+Manobra já executada que está **sem prático** no histórico do SPPILOTS teve o prático dispensado (ex.: UTRECHT 02/03 14:00, "MANOBRA SEM PRÁTICO"). Ela **sai da pauta do motor** (`gerar_2026.py`, montagem da pauta), não conta em nenhuma simulação (E2D, Marco Zero, Híbrido) e **não anda a vez da E12**. Em 2026 até 11/12: 10 linhas. Três delas tinham a vez fixada antes da regra (`_VEZ_PASSADO`), que ficou sem efeito.
+
+### 5.23 Vez da E12: seta por grupo (10/12/2026)
+
+Vale para as manobras **sem prático real** no SPPILOTS (previsão dos especiais e, no Híbrido, dos não participantes). Manobras com prático real não mudam.
+
+1. **Uma seta por grupo** (6 grupos; grupo = `((dia − 01/01/2026) / 2) mod 6`). D1 e D2 são um turno só: a seta do D2 continua a do D1.
+2. No **D1 seguinte do grupo** (12 dias depois) a seta retoma de onde o grupo parou. Se o 1º escalado real do D1 já existe, vale ele.
+3. Quem é pulado quando o real sai da ordem **não fica em lista de espera** (vez adiantada ou ausente).
+4. Quem já tinha passado e volta (9 ou mais posições atrás da seta) **não puxa a seta para trás**.
+5. **Tarja que faz fora da vez não move a seta**; ela é pulada uma vez quando a seta chegar nela.
+6. Três manobras do passado sem prático no SPPILOTS mantêm a vez calculada antes da regra (`_VEZ_PASSADO`), para não mexer no histórico.
+
+Validação no histórico de 2026 (1.118 momentos, previsão das 36 h seguintes): acerto navio a navio 45,6% → 78,0%; próxima manobra 84,0% → 89,1%. O Híbrido usa uma cópia da vez sem nome repetido na lista de espera (`_vez_hibrido`, `_especiais_live_hib.xlsx`).
+
+### 5.24 Trocas anotadas na OBS do SPPILOTS (17/12/2026)
+
+- Na coluna OBS, "FO X LG" quer dizer que o **FO fez a manobra no lugar do LG**. Cadeia "A X B X C": vale o segundo.
+- **Vez da E12:** anda como se o LG tivesse manobrado (`gerar_2026.py`).
+- **Relatórios (painel e "Pauta por bigrama"):** para fins estatísticos a troca é desconsiderada; a manobra conta para quem estava na vez (LG) em manobras, madrugada e descanso. A manobra não é apagada.
+- **Coleta:** desde cerca de maio/2026 a tela de histórico do SPPILOTS tem uma coluna a mais (entre PRA e CAL). `raspar_historico.py` passou a achar as colunas pelo nome do cabeçalho (ou pelo número de células: 18 = layout novo; 17 = antigo). `raspar_obs_2026.py` recoleta a OBS (`dados/obs_sppilots_2026.csv`); `ep_atualizar.py` o chama a cada rodada para os últimos 3 dias.
+- Em 2026 até 16/12: 241 anotações, 235 manobras corrigidas (cerca de 2%).
+
+### 5.25 Escala: substituições, pilhas ambíguas, recálculo e correção manual (24/11 a 18/12/2026)
+
+Complementos da leitura da escala gráfica (5.15) e da correção pelo que aconteceu (5.9):
+
+- **Quem manobrou sem estar na escala (30/11):** entra na vaga de leitura **menos confiável** (semelhança da leitura por vaga, `inputs/escala_grafica_conf.json`; vaga sem leitura = 0) e a troca fica **fixa** nas rodadas seguintes (`dados/escala_substituicoes.json`) enquanto o substituído não manobrar.
+- **Pilha com 2 ou mais nomes sem risco (24/11):** vale o que já manobrou no turno; sem manobra que desempate, vale o **último** (o substituto mais recente, escrito embaixo), e o painel avisa (`dados/escala_grafica/ambiguas.json`).
+- **Escala que muda depois de o dia começar (24/11):** se a escala de um dia já começado muda em relação à rodada anterior, o período desde as 07:30 daquele dia é recalculado (entrada em `dados/descongelar.json`) e o painel avisa.
+- **Imagem da escala desatualizada (24/11):** alerta se a imagem do mês tem mais de 75 min (30 min entre 05:30 e 07:30); nesse intervalo a imagem é baixada de novo se tiver mais de 15 min.
+- **Correção manual (`dados/escala_manual.json`):** `{"AAAA-MM-DD": [12 bigramas na ordem das vagas]}`; vale **por cima** da leitura da imagem, para quando a leitura erra (ex.: 21/12/2026, AN lido como NI). Dia corrigido à mão não gera alerta de pilha ambígua (16/12).
+- **Alerta de sigla repetida:** escala ou fila com sigla repetida ou com mais de 12 nomes aparece no topo do painel.
 
 ## 6. Saída
 

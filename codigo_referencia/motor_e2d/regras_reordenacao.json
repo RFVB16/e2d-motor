@@ -1,0 +1,5 @@
+{
+ "sainte_devendo_B": "fim",
+ "entrante_em_lugar_de_tarja": "lugar_fisico",
+ "_nota": "Ajustes da reordenação das 07:30 aprovados pela comissão em 17/12/2026. O híbrido roda com sainte_devendo_B = herda (gerar_hibrido.py)."
+}

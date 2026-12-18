@@ -1,5 +1,22 @@
 # Histórico de versões
 
+## 18/12/2026
+Pacote atualizado com o protótipo em uso em 18/12/2026. Resumo das mudanças desde 11/11 (detalhes na especificação, seções indicadas, e em `08_Hibrido_Marco_Zero_e_relatorios.md`):
+
+- **Reordenação das 07:30, dois ajustes aprovados pela comissão em 17/12 (02, 5.6 e 5.21; `motor_e2d/regras_reordenacao.json`):**
+  - *Sainte devendo a B* (status `HH:MM` depois das 07:30): o entrante do slot dele não herda a posição; vai para o fim da fila, na ordem em que os saintes estavam.
+  - *Entrante no slot de uma tarja preta*: fica no lugar que a tarja ocupava na fila (antes ia sempre para o fim).
+  - Sem o arquivo de regras, valem as regras anteriores. O Híbrido usa só o segundo ajuste.
+- **Draga como manobra normal (11/12; 02, 5.13):** cada pernada é uma manobra, escalada pela fila. A regra de 27/10 (mesmo prático na ida e na volta) está desativada.
+- **Manobra executada sem prático no SPPilots (11/12; 02, 5.22):** prático dispensado; a manobra sai da pauta do motor e não anda a vez da E12.
+- **Vez da E12, seta por grupo (10/12; 02, 5.3.3 e 5.23):** uma seta por grupo de escala; o D1 retoma de onde o mesmo grupo parou 12 dias antes; quem é pulado não fica em lista de espera; tarja fora da vez é pulada uma vez depois. Previsão das 36 h seguintes: 45,6% → 78,0% de acerto.
+- **Trocas anotadas na OBS do SPPilots (17/12; 02, 5.24):** "FO X LG" = FO fez no lugar do LG. A vez da E12 anda como se o LG tivesse manobrado; nos relatórios a manobra conta para o LG. Novo `raspar_obs_2026.py`; `raspar_historico.py` passa a achar as colunas pelo cabeçalho (desde maio a tela tem uma coluna a mais).
+- **Cancelamentos (25/11 e 09/12; 02, 5.17):** navio de 2 práticos cancelado põe os dois na frente, na ordem em que estavam; vários cancelamentos vão à frente mantendo a ordem entre si.
+- **Escala (24/11 a 18/12; 02, 5.25):** quem manobrou fora da escala entra na vaga de leitura menos confiável e a troca fica fixa (`dados/escala_substituicoes.json`); pilha com dois nomes sem risco usa o último e avisa; se a escala de um dia já começado muda, o período é recalculado (`dados/descongelar.json`); alerta de imagem da escala desatualizada; correção manual por dia em `dados/escala_manual.json` (vale por cima da leitura da imagem).
+- **Painéis paralelos (estudo) e relatórios (08):** Marco Zero (10/11), Híbrido (07/12; mínimo de 4 participantes por dia desde 11/12; recomeço com entrantes na frente), página "Pauta por bigrama" para os três painéis (10/12 em diante; trocas, madrugada com início entre 00h e 06h00, variação da média), widget de celular "Vez E12" (15/12).
+- **Código no repositório:** passam a ir também `gerar_hibrido.py`, `painel_hibrido.py`, `gerar_marco0.py`, `painel_marco0.py`, `pauta_bigrama.py`, `raspar_obs_2026.py`, `publicar_widget.py`, `snap_previsao.py`, `motor_e2d/sistema_creditos.py` e `motor_e2d/regras_reordenacao.json` (`sincronizar_repo.bat`).
+- **`testes/esperado` regerado** com o código de 18/12 (com `regras_reordenacao.json`). Em relação ao esperado de 11/11, 9.496 das 11.320 manobras mudaram de prático (a primeira diferença no começo do ano muda a fila e tudo o que vem depois). `esperado_alternativo` (troca direta, `REORD=direto`) também regerado. Conferido: `rodar_referencia.py` + `comparar.py` 100% (Prático, Status e Escalação) e reprodutível; `testar_congelamento.py` (3 testes) e `testar_cancelamento.py` (2 testes) passam.
+
 ## 11/11/2026
 - **Pacote atualizado com o protótipo em uso:** `codigo_referencia/` (painel, orquestrador e motor), as tabelas de T (`Tempo_T__2025_.xlsx`, com a tabela de mudanças de 314 pares de 06/11) e as listas de navios de passageiros passam a ser as mesmas do painel. Entram `vez_e12.py` e `tempos_passageiros.py`. O histórico em `dados/` vai até 11/11/2026.
 - **`testes/esperado` regerado** com as regras em vigor (lancha por distância de 05/11, tabela de T das mudanças e par novo de 06/11). Em relação ao esperado de 29/10, 9.054 das 11.320 manobras mudaram de prático: uma diferença de T ou de lancha no começo do ano muda a fila e tudo o que vem depois. `esperado_alternativo` (troca direta) também regerado. Conferido: `comparar.py` 100% nos dois; `testar_congelamento.py` e `testar_cancelamento.py` passam.
