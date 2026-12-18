@@ -104,6 +104,18 @@ try:
         if _v and _v in _big and _v not in _nav[(z[0], z[2].upper())]:
             z[2] = f'{z[2]} (troca: feita por {z[1]})'; z[1] = _v; _nt += 1
     print(f'[pauta bigrama] trocas da OBS desconsideradas na E12 real: {_nt}')
+    # 18/12/2026 (Rodrigo): tarja segue a E12, então a troca entre duas tarjas ("SI X CH") vale também na E2D,
+    # para a tarja ter na E2D exatamente o que tem na E12 real (troca de tarja com regular não muda a E2D)
+    _navm = {}
+    for z in linhas:
+        _navm.setdefault((z[0], z[2].upper()), set()).add(z[1])
+    _ntt = 0
+    for z in linhas:
+        if z[1] not in TARJAS: continue
+        _v = _TRO.get((z[0], z[2].upper(), z[1]))
+        if _v and _v in TARJAS and _v not in _navm[(z[0], z[2].upper())]:
+            z[2] = f'{z[2]} (troca: feita por {z[1]})'; z[1] = _v; _ntt += 1
+    print(f'[pauta bigrama] trocas entre tarjas aplicadas também na E2D: {_ntt}')
 except Exception as _e:
     print(f'[pauta bigrama] trocas não aplicadas: {_e}')
 e12.sort(key=lambda z: z[0])
@@ -152,7 +164,9 @@ if ROTULO == 'Híbrido':
     except Exception as _e:
         print(f'[pauta bigrama] lista de não participantes não lida: {_e}')
 
-praticos = sorted({x[1] for x in linhas} | {x[1] for x in e12})
+# 18/12/2026 (Rodrigo): AC, FA, ZI e HB saem da lista de seleção de bigramas (os dados deles continuam nas médias)
+FORA_SELECAO = {'AC', 'FA', 'ZI', 'HB'}
+praticos = sorted(({x[1] for x in linhas} | {x[1] for x in e12}) - FORA_SELECAO)
 DADOS = {'gerado': gerado.strftime('%d/%m/%Y %H:%M'), 'marco': marco.strftime('%Y-%m-%d') if marco else '',
          'ini': linhas[0][0][:10] if linhas else '', 'fim': linhas[-1][0][:10] if linhas else '', 'tarjas': sorted(TARJAS),
          'praticos': praticos, 'm': linhas, 'e12': e12, 'serv': serv, 'rotulo': ROTULO, 'corte': _CORTE, 'np': NAO_PART}
